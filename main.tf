@@ -72,7 +72,7 @@ resource "aws_lb_target_group" "main" {
 	#It is just a virtual list of IP addresses/instance IDs that the ALB forwards traffic to.
 
   name     = "${local.common_name_suffix}-${var.component}"
-  port     = 8080
+  port     = local.tg_port
   protocol = "HTTP"
   vpc_id   = local.vpc_id
   deregistration_delay = 60 # waiting period before deleting the instance
@@ -81,17 +81,17 @@ resource "aws_lb_target_group" "main" {
     healthy_threshold = 2
     interval = 10
     matcher = "200-299"
-    path = "/health"
-    port = 8080
-    protocol = "HTTP" 
+    path = local.health_check_path
+    port = local.tg_port
+    protocol = "HTTPS" 
     timeout = 2
     unhealthy_threshold = 2
   }
 }
 
- resource "aws_launch_template" "component" {
+ resource "aws_launch_template" "main" {
   name = "${local.common_name_suffix}-${var.component}"
-  image_id = aws_ami_from_instance.catalogue.id
+  image_id = aws_ami_from_instance.main.id
 
   instance_initiated_shutdown_behavior = "terminate"
   #only handles clean OS shutdowns (someone or a script runs shutdown inside Linux).
@@ -166,7 +166,7 @@ resource "aws_autoscaling_group" "main" {
     for_each = merge(
       local.common_tags,
       {
-        Name = "${local.common_name_suffix}-catalogue"
+        Name = "${local.common_name_suffix}-${var.component}"
       }
     )
     content {
@@ -182,9 +182,9 @@ resource "aws_autoscaling_group" "main" {
 
 }
 
-resource "aws_autoscaling_policy" "catalogue" {
-  autoscaling_group_name = aws_autoscaling_group.catalogue.name
-  name                   = "${local.common_name_suffix}-catalogue"
+resource "aws_autoscaling_policy" "main" {
+  autoscaling_group_name = aws_autoscaling_group.main.name
+  name                   = "${local.common_name_suffix}-${var.component}"
   policy_type            = "TargetTrackingScaling"
 
   target_tracking_configuration {
@@ -197,8 +197,8 @@ resource "aws_autoscaling_policy" "catalogue" {
 }
 
 resource "aws_lb_listener_rule" "main" {
-  listener_arn = local.backend_alb_listener_arn
-  priority     = 10
+  listener_arn = local.listener_arn
+  priority     = var.rule_priority
 
   action {
     type             = "forward"
@@ -212,7 +212,7 @@ resource "aws_lb_listener_rule" "main" {
   }
 }
 
-
+# deleting the instance 
 resource "terraform_data" "main_local" {
   triggers_replace = [
     aws_instance.main.id

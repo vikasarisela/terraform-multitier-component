@@ -10,10 +10,12 @@ variable "instance_type" {
 
 variable "project" {
   type = string
+  default = "roboshop"
 }
 
 variable "environment" {
   type = string
+  default = "dev"
 }
 
 variable "domain_name" {
@@ -21,12 +23,8 @@ variable "domain_name" {
   default = "devopslearning.fun"
 }
 
-variable "subnet_id" {
-  type = string
-}
-
-variable "sg_ids" {
-  type = string
+variable "rule_priority" {
+  type = number
 }
 
 variable "component" {
